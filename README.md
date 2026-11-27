@@ -149,7 +149,7 @@ Register an account to try the application. To grant admin access, update the ta
 ---
 
 ## 👤 Author
-- **Name:** Your Name
+- **Name:** Anubhav Chandra
 - **GitHub:** https://github.com/Warrior-hub-999
 
 ---
