@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Book Service — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <style>
+    .book-layout { display: grid; grid-template-columns: 1fr 380px; gap: 2rem; align-items: start; }
+    .service-summary { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; border-radius: var(--radius-lg); padding: 2rem; position: sticky; top: calc(var(--nav-height) + 1rem); }
+    .service-summary h3 { font-size: 1.3rem; margin-bottom: 1rem; }
+    .summary-item { display: flex; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid rgba(255,255,255,.15); font-size: .9rem; }
+    .summary-item:last-child { border: none; font-weight: 700; font-size: 1.1rem; }
+    @media (max-width: 768px) { .book-layout { grid-template-columns: 1fr; } .service-summary { position: static; } }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html">Parts</a>
+      <a href="services.html" class="active">Services</a>
+      <a href="dashboard.html">My Account</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>📅 Book a Service</h1>
+    <p>Fill in your car details and choose a date</p>
+  </div>
+</div>
+
+<div class="container section">
+  <div class="book-layout">
+
+    <!-- Form -->
+    <div style="background:white; border-radius:var(--radius-lg); box-shadow:var(--shadow); padding:2rem;">
+      <h2 style="margin-bottom:1.5rem">Your Details</h2>
+
+      <div id="alertBox" style="display:none; padding:.75rem 1rem; border-radius:var(--radius); margin-bottom:1rem; background:#fde8e8; color:var(--danger); font-size:.9rem;"></div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:1rem">
+        <div class="form-group">
+          <label class="form-label">Car Brand *</label>
+          <input type="text" id="carBrand" class="form-control" placeholder="e.g. Toyota" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Car Model *</label>
+          <input type="text" id="carModel" class="form-control" placeholder="e.g. Corolla" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Car Year</label>
+          <input type="text" id="carYear" class="form-control" placeholder="e.g. 2020" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Booking Date *</label>
+          <input type="date" id="bookingDate" class="form-control" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Additional Notes</label>
+        <textarea id="note" class="form-control" rows="3" placeholder="Any specific issues or instructions..."></textarea>
+      </div>
+
+      <button class="btn btn-primary btn-block btn-lg" id="confirmBookingBtn">Confirm Booking</button>
+    </div>
+
+    <!-- Summary -->
+    <div class="service-summary">
+      <h3>Service Summary</h3>
+      <div id="serviceSummary">
+        <div class="summary-item"><span>Service</span><span id="summaryName">Loading...</span></div>
+        <div class="summary-item"><span>Price</span><span id="summaryPrice">—</span></div>
+        <div class="summary-item"><span>Duration</span><span id="summaryDuration">—</span></div>
+      </div>
+      <div style="margin-top:1.5rem; padding-top:1rem; border-top:1px solid rgba(255,255,255,.2); font-size:.85rem; opacity:.8">
+        <p>✅ Certified mechanics</p>
+        <p class="mt-2">✅ Genuine spare parts used</p>
+        <p class="mt-2">✅ Free pick-up & drop (within city)</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><p>© 2024 CarHub. All rights reserved.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+  import { requireAuth, logout } from '../js/auth.js';
+  import { api } from '../js/api.js';
+  import { updateCartCount } from '../js/cart.js';
+  import { escapeHTML, formatPrice, showToast } from '../js/ui.js';
+
+  if (!requireAuth()) throw new Error('redirect');
+
+  document.getElementById('navToggle').addEventListener('click', () => document.getElementById('navLinks').classList.toggle('open'));
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  updateCartCount();
+
+  // Set min date to today
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('bookingDate').min = today;
+
+  const params = new URLSearchParams(location.search);
+  const serviceId   = params.get('id');
+  const serviceName = params.get('name');
+
+  if (!serviceId) { location.href = 'services.html'; }
+
+  // Load service details
+  api(`/services/${serviceId}`).then(({ data }) => {
+    document.getElementById('summaryName').textContent     = data.name;
+    document.getElementById('summaryPrice').textContent    = formatPrice(data.price);
+    document.getElementById('summaryDuration').textContent = data.duration || '—';
+  }).catch(() => {
+    document.getElementById('summaryName').textContent = serviceName || 'Service';
+  });
+
+  document.getElementById('confirmBookingBtn').addEventListener('click', async () => {
+    const carBrand    = document.getElementById('carBrand').value.trim();
+    const carModel    = document.getElementById('carModel').value.trim();
+    const carYear     = document.getElementById('carYear').value.trim();
+    const bookingDate = document.getElementById('bookingDate').value;
+    const note        = document.getElementById('note').value.trim();
+    const alertBox    = document.getElementById('alertBox');
+
+    alertBox.style.display = 'none';
+
+    if (!carBrand || !carModel) { alertBox.textContent = 'Car brand and model are required'; alertBox.style.display = 'block'; return; }
+    if (!bookingDate) { alertBox.textContent = 'Please select a booking date'; alertBox.style.display = 'block'; return; }
+
+    const btn = document.getElementById('confirmBookingBtn');
+    btn.disabled = true; btn.textContent = 'Booking...';
+
+    try {
+      await api('/bookings', {
+        method: 'POST',
+        body: { service: serviceId, bookingDate, carBrand, carModel, carYear, note },
+      });
+      showToast('Service booked successfully! 🎉');
+      setTimeout(() => location.href = 'my-bookings.html', 1500);
+    } catch(e) {
+      alertBox.textContent = e.message;
+      alertBox.style.display = 'block';
+      btn.disabled = false;
+      btn.textContent = 'Confirm Booking';
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Services — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <style>
+    .service-card { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; transition: transform .2s, box-shadow .2s; }
+    .service-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+    .service-icon { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; padding: 2rem; text-align: center; font-size: 3rem; }
+    .service-body { padding: 1.5rem; }
+    .service-price { font-size: 1.4rem; font-weight: 700; color: var(--accent); margin: .5rem 0; }
+    .service-duration { color: var(--muted); font-size: .85rem; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html">Parts</a>
+      <a href="services.html" class="active">Services</a>
+      <a href="dashboard.html">My Account</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <span id="authBtn"></span>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>🔧 Car Services</h1>
+    <p>Professional servicing by certified mechanics</p>
+  </div>
+</div>
+
+<div class="container section">
+
+  <!-- Filters -->
+  <div class="filters-bar">
+    <input type="text" id="searchInput" class="form-control search-box" placeholder="🔍 Search services..." />
+    <select id="categoryFilter" class="form-control">
+      <option value="">All Categories</option>
+      <option>Oil Change</option>
+      <option>Brake Service</option>
+      <option>Tyre Service</option>
+      <option>Engine Repair</option>
+      <option>AC Service</option>
+      <option>General Inspection</option>
+      <option>Battery Replacement</option>
+      <option>Other</option>
+    </select>
+  </div>
+
+  <!-- Services Grid -->
+  <div class="grid-3" id="servicesGrid">
+    <div class="spinner"></div>
+  </div>
+
+  <div id="paginationContainer"></div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><p>© 2024 CarHub. All rights reserved.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+  import { api } from '../js/api.js';
+  import { getUser, logout } from '../js/auth.js';
+  import { updateCartCount } from '../js/cart.js';
+  import { showSpinner, showEmpty, showError, renderPagination, escapeHTML, formatPrice, showToast } from '../js/ui.js';
+
+  document.getElementById('navToggle').addEventListener('click', () => {
+    document.getElementById('navLinks').classList.toggle('open');
+  });
+
+  const user = getUser();
+  const authBtn = document.getElementById('authBtn');
+  if (user) {
+    authBtn.innerHTML = `<button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>`;
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+  } else {
+    authBtn.innerHTML = `<a href="login.html" class="btn btn-primary btn-sm">Login</a>`;
+  }
+
+  updateCartCount();
+
+  const categoryIcons = {
+    'Oil Change': '🛢️', 'Brake Service': '🛞', 'Tyre Service': '🏎️',
+    'Engine Repair': '⚙️', 'AC Service': '❄️', 'General Inspection': '🔍',
+    'Battery Replacement': '🔋', 'Other': '🔧',
+  };
+
+  let state = { page: 1, search: '', category: '' };
+  const grid    = document.getElementById('servicesGrid');
+  const pagCont = document.getElementById('paginationContainer');
+
+  async function loadServices() {
+    showSpinner(grid);
+    const q = new URLSearchParams({
+      page: state.page, limit: 9,
+      ...(state.search   && { search: state.search }),
+      ...(state.category && { category: state.category }),
+    });
+    try {
+      const { data, pagination } = await api(`/services?${q}`);
+      if (!data || data.length === 0) {
+        showEmpty(grid, 'No services available yet.');
+        pagCont.innerHTML = '';
+        return;
+      }
+
+      grid.innerHTML = data.map(s => `
+        <div class="service-card">
+          <div class="service-icon">${categoryIcons[s.category] || '🔧'}</div>
+          <div class="service-body">
+            <span class="badge badge-primary">${escapeHTML(s.category)}</span>
+            <h3 style="margin:.6rem 0">${escapeHTML(s.name)}</h3>
+            <div class="service-price">${formatPrice(s.price)}</div>
+            ${s.duration ? `<div class="service-duration">⏱️ ${escapeHTML(s.duration)}</div>` : ''}
+            <p style="color:var(--muted); font-size:.9rem; margin-bottom:1rem">${escapeHTML(s.description || 'Professional service by certified mechanics.')}</p>
+            <button class="btn btn-primary btn-block book-btn" data-id="${s._id}" data-name="${escapeHTML(s.name)}">Book Now</button>
+          </div>
+        </div>
+      `).join('');
+
+      grid.querySelectorAll('.book-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!user) {
+            showToast('Please login to book a service', 'error');
+            setTimeout(() => location.href = 'login.html', 1200);
+            return;
+          }
+          location.href = `book-service.html?id=${btn.dataset.id}&name=${encodeURIComponent(btn.dataset.name)}`;
+        });
+      });
+
+      renderPagination(pagCont, pagination, (p) => { state.page = p; loadServices(); });
+    } catch(e) {
+      showError(grid, e.message);
+    }
+  }
+
+  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+  document.getElementById('searchInput').addEventListener('input', debounce(e => {
+    state.search = e.target.value; state.page = 1; loadServices();
+  }, 400));
+
+  document.getElementById('categoryFilter').addEventListener('change', e => {
+    state.category = e.target.value; state.page = 1; loadServices();
+  });
+
+  loadServices();
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Bookings — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <style>
+    .booking-card { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 1.5rem; margin-bottom: 1.5rem; display: grid; grid-template-columns: 1fr auto; gap: 1rem; align-items: start; }
+    .booking-service { font-size: 1.1rem; font-weight: 600; margin-bottom: .4rem; }
+    .booking-meta { display: flex; flex-wrap: wrap; gap: 1rem; color: var(--muted); font-size: .88rem; margin-top: .5rem; }
+    @media (max-width: 480px) { .booking-card { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html">Parts</a>
+      <a href="services.html">Services</a>
+      <a href="dashboard.html" class="active">My Account</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <span id="authBtn"></span>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>📅 My Bookings</h1>
+    <p>Track your service appointments</p>
+  </div>
+</div>
+
+<div class="container section">
+  <div id="bookingsContainer"><div class="spinner"></div></div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><p>© 2024 CarHub. All rights reserved.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+  import { requireAuth, getUser, logout } from '../js/auth.js';
+  import { api } from '../js/api.js';
+  import { updateCartCount } from '../js/cart.js';
+  import { showEmpty, showError, escapeHTML, formatPrice, formatDate, showToast } from '../js/ui.js';
+
+  if (!requireAuth()) throw new Error('redirect');
+
+  document.getElementById('navToggle').addEventListener('click', () => document.getElementById('navLinks').classList.toggle('open'));
+
+  const authBtn = document.getElementById('authBtn');
+  authBtn.innerHTML = `<button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>`;
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  updateCartCount();
+
+  const statusBadge = { pending: 'badge-warning', confirmed: 'badge-primary', completed: 'badge-success', cancelled: 'badge-danger' };
+  const container = document.getElementById('bookingsContainer');
+
+  async function loadBookings() {
+    try {
+      const { data } = await api('/bookings/my');
+      if (!data || data.length === 0) {
+        showEmpty(container, 'No bookings yet.');
+        container.innerHTML += `<div class="text-center mt-4"><a href="services.html" class="btn btn-primary">Browse Services</a></div>`;
+        return;
+      }
+
+      container.innerHTML = data.map(b => `
+        <div class="booking-card">
+          <div>
+            <div class="booking-service">🔧 ${escapeHTML(b.service?.name || 'Service')}</div>
+            <span class="badge badge-primary">${escapeHTML(b.service?.category || '')}</span>
+            <div class="booking-meta">
+              <span>📅 ${formatDate(b.bookingDate)}</span>
+              <span>🚗 ${escapeHTML(b.carBrand || '')} ${escapeHTML(b.carModel || '')}</span>
+              ${b.carYear ? `<span>📆 ${escapeHTML(b.carYear)}</span>` : ''}
+              ${b.service?.price ? `<span>💰 ${formatPrice(b.service.price)}</span>` : ''}
+            </div>
+            ${b.note ? `<p style="margin-top:.5rem; color:var(--muted); font-size:.85rem">📝 ${escapeHTML(b.note)}</p>` : ''}
+          </div>
+          <div style="display:flex; flex-direction:column; align-items:flex-end; gap:.5rem">
+            <span class="badge ${statusBadge[b.status] || 'badge-muted'}">${b.status}</span>
+            ${b.status === 'pending' || b.status === 'confirmed' ? `<button class="btn btn-danger btn-sm cancel-btn" data-id="${b._id}">Cancel</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.cancel-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('Cancel this booking?')) return;
+          try {
+            await api(`/bookings/${btn.dataset.id}/cancel`, { method: 'PUT' });
+            showToast('Booking cancelled');
+            loadBookings();
+          } catch(e) { showToast(e.message, 'error'); }
+        });
+      });
+
+    } catch(e) { showError(container, e.message); }
+  }
+
+  loadBookings();
+</script>
+</body>
+</html>

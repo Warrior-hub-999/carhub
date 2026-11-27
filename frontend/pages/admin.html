@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <style>
+    .admin-layout { display: grid; grid-template-columns: 220px 1fr; gap: 2rem; align-items: start; }
+    .admin-sidebar { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; position: sticky; top: calc(var(--nav-height) + 1rem); }
+    .admin-sidebar h3 { background: var(--primary); color: white; padding: 1rem 1.5rem; font-size: 1rem; }
+    .admin-sidebar a { display: flex; align-items: center; gap: .75rem; padding: .85rem 1.5rem; color: var(--text); font-size: .9rem; border-left: 3px solid transparent; transition: all .2s; }
+    .admin-sidebar a:hover, .admin-sidebar a.active { background: rgba(233,69,96,.06); color: var(--accent); border-left-color: var(--accent); }
+    .admin-content { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 1.5rem; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th { background: var(--bg); padding: .75rem 1rem; text-align: left; font-weight: 600; border-bottom: 2px solid var(--border); }
+    td { padding: .75rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border: none; }
+    .part-img { width: 50px; height: 50px; object-fit: cover; border-radius: 8px; background: #eee; }
+    .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-box { background: var(--bg); border-radius: var(--radius); padding: 1.2rem; text-align: center; }
+    .stat-box .num { font-size: 1.8rem; font-weight: 700; color: var(--accent); }
+    .stat-box .lbl { font-size: .8rem; color: var(--muted); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 768px) { .admin-layout { grid-template-columns: 1fr; } .admin-sidebar { position: static; } .form-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html">Parts</a>
+      <a href="services.html">Services</a>
+      <a href="dashboard.html">Dashboard</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container section">
+  <div class="admin-layout">
+
+    <!-- SIDEBAR -->
+    <div class="admin-sidebar">
+      <h3>⚙️ Admin Panel</h3>
+      <a href="#" class="active" data-tab="overview">📊 Overview</a>
+      <a href="#" data-tab="parts">🔩 Manage Parts</a>
+      <a href="#" data-tab="services">🔧 Manage Services</a>
+      <a href="#" data-tab="orders">📦 All Orders</a>
+      <a href="#" data-tab="bookings">📅 All Bookings</a>
+      <a href="#" data-tab="users">👥 All Users</a>
+    </div>
+
+    <!-- CONTENT -->
+    <div class="admin-content">
+
+      <!-- OVERVIEW -->
+      <div class="tab-content active" id="tab-overview">
+        <h2 style="margin-bottom:1.5rem">Dashboard Overview</h2>
+        <div class="stats-row">
+          <div class="stat-box"><div class="num" id="sTotalUsers">—</div><div class="lbl">Total Users</div></div>
+          <div class="stat-box"><div class="num" id="sTotalParts">—</div><div class="lbl">Total Parts</div></div>
+          <div class="stat-box"><div class="num" id="sTotalServices">—</div><div class="lbl">Services</div></div>
+          <div class="stat-box"><div class="num" id="sTotalOrders">—</div><div class="lbl">Total Orders</div></div>
+          <div class="stat-box"><div class="num" id="sTotalBookings">—</div><div class="lbl">Bookings</div></div>
+        </div>
+      </div>
+
+      <!-- PARTS -->
+      <div class="tab-content" id="tab-parts">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+          <h2>Manage Parts</h2>
+          <button class="btn btn-primary" id="showAddPartForm">+ Add New Part</button>
+        </div>
+
+        <div id="addPartForm" style="display:none;background:var(--bg);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.5rem;">
+          <h3 style="margin-bottom:1rem" id="partFormTitle">Add New Part</h3>
+          <input type="hidden" id="editPartId" />
+          <div class="form-grid">
+            <div class="form-group"><label class="form-label">Part Name *</label><input type="text" id="partName" class="form-control" placeholder="e.g. Brake Pad Set" /></div>
+            <div class="form-group"><label class="form-label">Category *</label>
+              <select id="partCategory" class="form-control">
+                <option value="">Select category</option>
+                <option>Engine</option><option>Brakes</option><option>Suspension</option>
+                <option>Electrical</option><option>Body</option><option>Transmission</option>
+                <option>Exhaust</option><option>Cooling</option><option>Tyres &amp; Wheels</option><option>Other</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label">Price (₹) *</label><input type="number" id="partPrice" class="form-control" placeholder="e.g. 1500" min="0" /></div>
+            <div class="form-group"><label class="form-label">Stock *</label><input type="number" id="partStock" class="form-control" placeholder="e.g. 10" min="0" /></div>
+            <div class="form-group"><label class="form-label">Brand</label><input type="text" id="partBrand" class="form-control" placeholder="e.g. Bosch" /></div>
+            <div class="form-group"><label class="form-label">Car Brand</label><input type="text" id="partCarBrand" class="form-control" placeholder="e.g. Toyota" /></div>
+            <div class="form-group"><label class="form-label">Car Model</label><input type="text" id="partCarModel" class="form-control" placeholder="e.g. Corolla" /></div>
+            <div class="form-group"><label class="form-label">Image</label><input type="file" id="partImage" class="form-control" accept="image/*" /></div>
+          </div>
+          <div class="form-group"><label class="form-label">Description</label><textarea id="partDesc" class="form-control" rows="3" placeholder="Describe the part..."></textarea></div>
+          <div style="display:flex;gap:1rem;margin-top:.5rem">
+            <button class="btn btn-primary" id="savePartBtn">Save Part</button>
+            <button class="btn btn-outline" id="cancelPartBtn">Cancel</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Stock</th><th>Car</th><th>Actions</th></tr></thead>
+            <tbody id="partsTableBody"><tr><td colspan="7" style="text-align:center">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SERVICES -->
+      <div class="tab-content" id="tab-services">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;flex-wrap:wrap;gap:1rem">
+          <h2>Manage Services</h2>
+          <button class="btn btn-primary" id="showAddServiceForm">+ Add New Service</button>
+        </div>
+
+        <div id="addServiceForm" style="display:none;background:var(--bg);border-radius:var(--radius-lg);padding:1.5rem;margin-bottom:1.5rem;">
+          <h3 style="margin-bottom:1rem" id="serviceFormTitle">Add New Service</h3>
+          <input type="hidden" id="editServiceId" />
+          <div class="form-grid">
+            <div class="form-group"><label class="form-label">Service Name *</label><input type="text" id="serviceName" class="form-control" placeholder="e.g. Oil Change" /></div>
+            <div class="form-group"><label class="form-label">Category *</label>
+              <select id="serviceCategory" class="form-control">
+                <option value="">Select category</option>
+                <option>Oil Change</option><option>Brake Service</option><option>Tyre Service</option>
+                <option>Engine Repair</option><option>AC Service</option><option>General Inspection</option>
+                <option>Battery Replacement</option><option>Other</option>
+              </select>
+            </div>
+            <div class="form-group"><label class="form-label">Price (₹) *</label><input type="number" id="servicePrice" class="form-control" placeholder="e.g. 500" min="0" /></div>
+            <div class="form-group"><label class="form-label">Duration</label><input type="text" id="serviceDuration" class="form-control" placeholder="e.g. 1-2 hours" /></div>
+          </div>
+          <div class="form-group"><label class="form-label">Description</label><textarea id="serviceDesc" class="form-control" rows="3" placeholder="Describe the service..."></textarea></div>
+          <div style="display:flex;gap:1rem;margin-top:.5rem">
+            <button class="btn btn-primary" id="saveServiceBtn">Save Service</button>
+            <button class="btn btn-outline" id="cancelServiceBtn">Cancel</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Duration</th><th>Actions</th></tr></thead>
+            <tbody id="servicesTableBody"><tr><td colspan="5" style="text-align:center">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ORDERS -->
+      <div class="tab-content" id="tab-orders">
+        <h2 style="margin-bottom:1.5rem">All Orders</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Order ID</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th><th>Update</th></tr></thead>
+            <tbody id="ordersTableBody"><tr><td colspan="6" style="text-align:center">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BOOKINGS -->
+      <div class="tab-content" id="tab-bookings">
+        <h2 style="margin-bottom:1.5rem">All Bookings</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Customer</th><th>Service</th><th>Date</th><th>Status</th><th>Update</th></tr></thead>
+            <tbody id="bookingsTableBody"><tr><td colspan="6" style="text-align:center">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- USERS -->
+      <div class="tab-content" id="tab-users">
+        <h2 style="margin-bottom:1.5rem">All Users</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Joined</th></tr></thead>
+            <tbody id="usersTableBody"><tr><td colspan="5" style="text-align:center">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { requireAdmin, logout } from '../js/auth.js';
+  import { api } from '../js/api.js';
+  import { updateCartCount } from '../js/cart.js';
+  import { escapeHTML, formatPrice, formatDate, showToast } from '../js/ui.js';
+
+  if (!requireAdmin()) throw new Error('redirect');
+
+  document.getElementById('navToggle').addEventListener('click', () => document.getElementById('navLinks').classList.toggle('open'));
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  updateCartCount();
+
+  // TAB SWITCHING
+  document.querySelectorAll('.admin-sidebar a[data-tab]').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const tab = link.dataset.tab;
+      document.querySelectorAll('.admin-sidebar a').forEach(a => a.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+      link.classList.add('active');
+      document.getElementById(`tab-${tab}`).classList.add('active');
+      if (tab === 'overview')  loadStats();
+      if (tab === 'parts')     loadParts();
+      if (tab === 'services')  loadServices();
+      if (tab === 'orders')    loadOrders();
+      if (tab === 'bookings')  loadBookings();
+      if (tab === 'users')     loadUsers();
+    });
+  });
+
+  // STATS
+  async function loadStats() {
+    try {
+      const { data } = await api('/dashboard/admin');
+      document.getElementById('sTotalUsers').textContent    = data.totalUsers;
+      document.getElementById('sTotalParts').textContent    = data.totalParts;
+      document.getElementById('sTotalServices').textContent = data.totalServices;
+      document.getElementById('sTotalOrders').textContent   = data.totalOrders;
+      document.getElementById('sTotalBookings').textContent = data.totalBookings;
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+  loadStats();
+
+  // PARTS
+  let parts = [];
+  async function loadParts() {
+    const tbody = document.getElementById('partsTableBody');
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center">Loading...</td></tr>';
+    try {
+      const { data } = await api('/parts?limit=50');
+      parts = data || [];
+      if (!parts.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No parts yet. Add your first part!</td></tr>'; return; }
+      tbody.innerHTML = parts.map(p => `
+        <tr>
+          <td><img class="part-img" src="${p.image ? 'http://localhost:5000'+p.image : 'https://placehold.co/50x50?text=No'}" /></td>
+          <td><strong>${escapeHTML(p.name)}</strong></td>
+          <td><span class="badge badge-primary">${escapeHTML(p.category)}</span></td>
+          <td>${formatPrice(p.price)}</td>
+          <td>${p.stock > 0 ? `<span style="color:var(--success)">${p.stock}</span>` : '<span style="color:var(--danger)">0</span>'}</td>
+          <td>${escapeHTML(p.carBrand||'')} ${escapeHTML(p.carModel||'')}</td>
+          <td style="display:flex;gap:.5rem">
+            <button class="btn btn-outline btn-sm" onclick="editPart('${p._id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deletePart('${p._id}')">Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch(e) { tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger)">${e.message}</td></tr>`; }
+  }
+
+  document.getElementById('showAddPartForm').addEventListener('click', () => {
+    clearPartForm();
+    document.getElementById('partFormTitle').textContent = 'Add New Part';
+    document.getElementById('addPartForm').style.display = 'block';
+    document.getElementById('addPartForm').scrollIntoView({ behavior: 'smooth' });
+  });
+  document.getElementById('cancelPartBtn').addEventListener('click', () => { document.getElementById('addPartForm').style.display = 'none'; });
+
+  function clearPartForm() {
+    ['partName','partPrice','partStock','partBrand','partCarBrand','partCarModel','partDesc'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('partCategory').value = '';
+    document.getElementById('editPartId').value = '';
+  }
+
+  window.editPart = (id) => {
+    const p = parts.find(x => x._id === id);
+    if (!p) return;
+    document.getElementById('partFormTitle').textContent = 'Edit Part';
+    document.getElementById('editPartId').value   = p._id;
+    document.getElementById('partName').value     = p.name || '';
+    document.getElementById('partCategory').value = p.category || '';
+    document.getElementById('partPrice').value    = p.price || '';
+    document.getElementById('partStock').value    = p.stock || '';
+    document.getElementById('partBrand').value    = p.brand || '';
+    document.getElementById('partCarBrand').value = p.carBrand || '';
+    document.getElementById('partCarModel').value = p.carModel || '';
+    document.getElementById('partDesc').value     = p.description || '';
+    document.getElementById('addPartForm').style.display = 'block';
+    document.getElementById('addPartForm').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  window.deletePart = async (id) => {
+    if (!confirm('Delete this part?')) return;
+    try { await api(`/parts/${id}`, { method: 'DELETE' }); showToast('Part deleted!'); loadParts(); }
+    catch(e) { showToast(e.message, 'error'); }
+  };
+
+  document.getElementById('savePartBtn').addEventListener('click', async () => {
+    const name = document.getElementById('partName').value.trim();
+    const category = document.getElementById('partCategory').value;
+    const price = document.getElementById('partPrice').value;
+    const stock = document.getElementById('partStock').value;
+    const editId = document.getElementById('editPartId').value;
+    if (!name || !category || !price || !stock) { showToast('Name, category, price and stock are required', 'error'); return; }
+
+    const formData = new FormData();
+    formData.append('name', name);
+    formData.append('category', category);
+    formData.append('price', price);
+    formData.append('stock', stock);
+    formData.append('brand', document.getElementById('partBrand').value);
+    formData.append('carBrand', document.getElementById('partCarBrand').value);
+    formData.append('carModel', document.getElementById('partCarModel').value);
+    formData.append('description', document.getElementById('partDesc').value);
+    const img = document.getElementById('partImage').files[0];
+    if (img) formData.append('image', img);
+
+    const btn = document.getElementById('savePartBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      if (editId) { await api(`/parts/${editId}`, { method: 'PUT', body: formData, isForm: true }); showToast('Part updated!'); }
+      else        { await api('/parts', { method: 'POST', body: formData, isForm: true }); showToast('Part added! 🎉'); }
+      document.getElementById('addPartForm').style.display = 'none';
+      clearPartForm();
+      loadParts();
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { btn.disabled = false; btn.textContent = 'Save Part'; }
+  });
+
+  // SERVICES
+  let services = [];
+  async function loadServices() {
+    const tbody = document.getElementById('servicesTableBody');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center">Loading...</td></tr>';
+    try {
+      const { data } = await api('/services?limit=50');
+      services = data || [];
+      if (!services.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No services yet.</td></tr>'; return; }
+      tbody.innerHTML = services.map(s => `
+        <tr>
+          <td><strong>${escapeHTML(s.name)}</strong></td>
+          <td><span class="badge badge-primary">${escapeHTML(s.category)}</span></td>
+          <td>${formatPrice(s.price)}</td>
+          <td>${escapeHTML(s.duration||'—')}</td>
+          <td style="display:flex;gap:.5rem">
+            <button class="btn btn-outline btn-sm" onclick="editService('${s._id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteService('${s._id}')">Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch(e) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--danger)">${e.message}</td></tr>`; }
+  }
+
+  document.getElementById('showAddServiceForm').addEventListener('click', () => {
+    document.getElementById('serviceFormTitle').textContent = 'Add New Service';
+    document.getElementById('editServiceId').value = '';
+    ['serviceName','servicePrice','serviceDuration','serviceDesc'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('serviceCategory').value = '';
+    document.getElementById('addServiceForm').style.display = 'block';
+    document.getElementById('addServiceForm').scrollIntoView({ behavior: 'smooth' });
+  });
+  document.getElementById('cancelServiceBtn').addEventListener('click', () => { document.getElementById('addServiceForm').style.display = 'none'; });
+
+  window.editService = (id) => {
+    const s = services.find(x => x._id === id);
+    if (!s) return;
+    document.getElementById('serviceFormTitle').textContent = 'Edit Service';
+    document.getElementById('editServiceId').value    = s._id;
+    document.getElementById('serviceName').value      = s.name || '';
+    document.getElementById('serviceCategory').value  = s.category || '';
+    document.getElementById('servicePrice').value     = s.price || '';
+    document.getElementById('serviceDuration').value  = s.duration || '';
+    document.getElementById('serviceDesc').value      = s.description || '';
+    document.getElementById('addServiceForm').style.display = 'block';
+    document.getElementById('addServiceForm').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  window.deleteService = async (id) => {
+    if (!confirm('Delete this service?')) return;
+    try { await api(`/services/${id}`, { method: 'DELETE' }); showToast('Service deleted!'); loadServices(); }
+    catch(e) { showToast(e.message, 'error'); }
+  };
+
+  document.getElementById('saveServiceBtn').addEventListener('click', async () => {
+    const name = document.getElementById('serviceName').value.trim();
+    const category = document.getElementById('serviceCategory').value;
+    const price = document.getElementById('servicePrice').value;
+    const editId = document.getElementById('editServiceId').value;
+    if (!name || !category || !price) { showToast('Name, category and price are required', 'error'); return; }
+
+    const body = { name, category, price, duration: document.getElementById('serviceDuration').value, description: document.getElementById('serviceDesc').value };
+    const btn = document.getElementById('saveServiceBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      if (editId) { await api(`/services/${editId}`, { method: 'PUT', body }); showToast('Service updated!'); }
+      else        { await api('/services', { method: 'POST', body }); showToast('Service added! 🎉'); }
+      document.getElementById('addServiceForm').style.display = 'none';
+      loadServices();
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { btn.disabled = false; btn.textContent = 'Save Service'; }
+  });
+
+  // ORDERS
+  async function loadOrders() {
+    const tbody = document.getElementById('ordersTableBody');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center">Loading...</td></tr>';
+    try {
+      const { data } = await api('/orders?limit=50');
+      if (!data || !data.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No orders yet.</td></tr>'; return; }
+      const sc = { pending:'badge-warning', confirmed:'badge-primary', shipped:'badge-primary', delivered:'badge-success', cancelled:'badge-danger' };
+      tbody.innerHTML = data.map(o => `
+        <tr>
+          <td>#${o._id.slice(-8).toUpperCase()}</td>
+          <td>${escapeHTML(o.user?.name||'—')}<br/><small style="color:var(--muted)">${escapeHTML(o.user?.email||'')}</small></td>
+          <td>${formatPrice(o.totalAmount)}</td>
+          <td><span class="badge ${sc[o.status]||'badge-muted'}">${o.status}</span></td>
+          <td>${formatDate(o.createdAt)}</td>
+          <td><select class="form-control" style="font-size:.8rem;padding:.3rem" onchange="updateOrder('${o._id}',this.value)">
+            <option value="pending"   ${o.status==='pending'?'selected':''}>Pending</option>
+            <option value="confirmed" ${o.status==='confirmed'?'selected':''}>Confirmed</option>
+            <option value="shipped"   ${o.status==='shipped'?'selected':''}>Shipped</option>
+            <option value="delivered" ${o.status==='delivered'?'selected':''}>Delivered</option>
+            <option value="cancelled" ${o.status==='cancelled'?'selected':''}>Cancelled</option>
+          </select></td>
+        </tr>`).join('');
+    } catch(e) { tbody.innerHTML = `<tr><td colspan="6" style="color:var(--danger)">${e.message}</td></tr>`; }
+  }
+  window.updateOrder = async (id, status) => {
+    try { await api(`/orders/${id}/status`, { method: 'PUT', body: { status } }); showToast('Order updated!'); }
+    catch(e) { showToast(e.message, 'error'); }
+  };
+
+  // BOOKINGS
+  async function loadBookings() {
+    const tbody = document.getElementById('bookingsTableBody');
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center">Loading...</td></tr>';
+    try {
+      const { data } = await api('/bookings?limit=50');
+      if (!data || !data.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">No bookings yet.</td></tr>'; return; }
+      const sc = { pending:'badge-warning', confirmed:'badge-primary', completed:'badge-success', cancelled:'badge-danger' };
+      tbody.innerHTML = data.map(b => `
+        <tr>
+          <td>#${b._id.slice(-8).toUpperCase()}</td>
+          <td>${escapeHTML(b.user?.name||'—')}</td>
+          <td>${escapeHTML(b.service?.name||'—')}</td>
+          <td>${formatDate(b.bookingDate)}</td>
+          <td><span class="badge ${sc[b.status]||'badge-muted'}">${b.status}</span></td>
+          <td><select class="form-control" style="font-size:.8rem;padding:.3rem" onchange="updateBooking('${b._id}',this.value)">
+            <option value="pending"   ${b.status==='pending'?'selected':''}>Pending</option>
+            <option value="confirmed" ${b.status==='confirmed'?'selected':''}>Confirmed</option>
+            <option value="completed" ${b.status==='completed'?'selected':''}>Completed</option>
+            <option value="cancelled" ${b.status==='cancelled'?'selected':''}>Cancelled</option>
+          </select></td>
+        </tr>`).join('');
+    } catch(e) { tbody.innerHTML = `<tr><td colspan="6" style="color:var(--danger)">${e.message}</td></tr>`; }
+  }
+  window.updateBooking = async (id, status) => {
+    try { await api(`/bookings/${id}/status`, { method: 'PUT', body: { status } }); showToast('Booking updated!'); }
+    catch(e) { showToast(e.message, 'error'); }
+  };
+
+  // USERS
+  async function loadUsers() {
+    const tbody = document.getElementById('usersTableBody');
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center">Loading...</td></tr>';
+    try {
+      const { data } = await api('/users');
+      if (!data || !data.length) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--muted)">No users.</td></tr>'; return; }
+      tbody.innerHTML = data.map(u => `
+        <tr>
+          <td><strong>${escapeHTML(u.name)}</strong></td>
+          <td>${escapeHTML(u.email)}</td>
+          <td>${escapeHTML(u.phone||'—')}</td>
+          <td><span class="badge ${u.role==='admin'?'badge-danger':'badge-primary'}">${u.role}</span></td>
+          <td>${formatDate(u.createdAt)}</td>
+        </tr>`).join('');
+    } catch(e) { tbody.innerHTML = `<tr><td colspan="5" style="color:var(--danger)">${e.message}</td></tr>`; }
+  }
+</script>
+</body>
+</html>

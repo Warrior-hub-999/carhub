@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Part Detail — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <style>
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; align-items: start; }
+    .detail-img { width: 100%; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); background: #eee; min-height: 300px; object-fit: cover; }
+    .detail-badge { margin-bottom: 1rem; }
+    .detail-price { font-size: 2rem; font-weight: 700; color: var(--accent); margin: 1rem 0; }
+    .detail-meta { background: var(--bg); border-radius: var(--radius); padding: 1rem; margin-bottom: 1.5rem; }
+    .detail-meta-row { display: flex; justify-content: space-between; padding: .4rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+    .detail-meta-row:last-child { border-bottom: none; }
+    .detail-meta-row span:first-child { color: var(--muted); }
+    .qty-control { display: flex; align-items: center; gap: .5rem; margin-bottom: 1rem; }
+    .qty-btn { width: 36px; height: 36px; border: 1.5px solid var(--border); background: white; border-radius: var(--radius); font-size: 1.1rem; }
+    .qty-input { width: 60px; text-align: center; }
+    @media (max-width: 768px) { .detail-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html" class="active">Parts</a>
+      <a href="services.html">Services</a>
+      <a href="dashboard.html">My Account</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <span id="authBtn"></span>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container section" id="mainContent">
+  <div class="spinner"></div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><p>© 2024 CarHub. All rights reserved.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+  import { api } from '../js/api.js';
+  import { getUser, logout } from '../js/auth.js';
+  import { addToCart, updateCartCount } from '../js/cart.js';
+  import { showError, escapeHTML, formatPrice, showToast } from '../js/ui.js';
+
+  document.getElementById('navToggle').addEventListener('click', () => {
+    document.getElementById('navLinks').classList.toggle('open');
+  });
+
+  const user = getUser();
+  const authBtn = document.getElementById('authBtn');
+  if (user) {
+    authBtn.innerHTML = `<button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>`;
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+  } else {
+    authBtn.innerHTML = `<a href="login.html" class="btn btn-primary btn-sm">Login</a>`;
+  }
+
+  updateCartCount();
+
+  const id = new URLSearchParams(location.search).get('id');
+  const main = document.getElementById('mainContent');
+
+  if (!id) { main.innerHTML = '<p class="text-muted">No part selected.</p>'; }
+  else {
+    api(`/parts/${id}`).then(({ data: p }) => {
+      main.innerHTML = `
+        <p class="text-muted mb-3"><a href="parts.html">← Back to Parts</a></p>
+        <div class="detail-grid">
+          <div>
+            <img class="detail-img" src="${p.image ? 'http://localhost:5000' + p.image : 'https://placehold.co/600x400?text=No+Image'}" alt="${escapeHTML(p.name)}" />
+          </div>
+          <div>
+            <div class="detail-badge">
+              <span class="badge badge-primary">${escapeHTML(p.category)}</span>
+              ${p.stock > 0 ? '<span class="badge badge-success">In Stock</span>' : '<span class="badge badge-danger">Out of Stock</span>'}
+            </div>
+            <h1>${escapeHTML(p.name)}</h1>
+            <div class="detail-price">${formatPrice(p.price)}</div>
+            <p style="color:var(--muted); margin-bottom:1.5rem">${escapeHTML(p.description || 'No description available.')}</p>
+
+            <div class="detail-meta">
+              ${p.brand    ? `<div class="detail-meta-row"><span>Brand</span><strong>${escapeHTML(p.brand)}</strong></div>` : ''}
+              ${p.carBrand ? `<div class="detail-meta-row"><span>Car Make</span><strong>${escapeHTML(p.carBrand)}</strong></div>` : ''}
+              ${p.carModel ? `<div class="detail-meta-row"><span>Car Model</span><strong>${escapeHTML(p.carModel)}</strong></div>` : ''}
+              <div class="detail-meta-row"><span>Available Stock</span><strong>${p.stock}</strong></div>
+            </div>
+
+            <div class="qty-control">
+              <button class="qty-btn" id="qtyDec">−</button>
+              <input type="number" id="qtyInput" class="form-control qty-input" value="1" min="1" max="${p.stock}" />
+              <button class="qty-btn" id="qtyInc">+</button>
+            </div>
+
+            <button class="btn btn-primary btn-block btn-lg" id="addCartBtn" ${p.stock === 0 ? 'disabled' : ''}>
+              Add to Cart 🛒
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Qty controls
+      const qtyInput = document.getElementById('qtyInput');
+      document.getElementById('qtyDec').addEventListener('click', () => {
+        if (qtyInput.value > 1) qtyInput.value--;
+      });
+      document.getElementById('qtyInc').addEventListener('click', () => {
+        if (Number(qtyInput.value) < p.stock) qtyInput.value++;
+      });
+
+      document.getElementById('addCartBtn').addEventListener('click', () => {
+        const qty = Number(qtyInput.value);
+        for (let i = 0; i < qty; i++) addToCart(p);
+        showToast(`${p.name} (×${qty}) added to cart!`);
+        updateCartCount();
+      });
+
+    }).catch(err => showError(main, err.message));
+  }
+</script>
+</body>
+</html>

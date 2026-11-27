@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <style>
+    .profile-layout { display: grid; grid-template-columns: 280px 1fr; gap: 2rem; align-items: start; }
+    .profile-card { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 2rem; text-align: center; position: sticky; top: calc(var(--nav-height) + 1rem); }
+    .profile-avatar { width: 90px; height: 90px; border-radius: 50%; background: var(--accent); color: white; font-size: 2.5rem; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; }
+    .profile-name { font-size: 1.2rem; font-weight: 600; }
+    .profile-email { color: var(--muted); font-size: .88rem; margin-bottom: .75rem; }
+    .section-card { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 1.5rem; margin-bottom: 1.5rem; }
+    @media (max-width: 768px) { .profile-layout { grid-template-columns: 1fr; } .profile-card { position: static; } }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html">Parts</a>
+      <a href="services.html">Services</a>
+      <a href="dashboard.html">My Account</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>👤 My Profile</h1>
+    <p>Update your account details</p>
+  </div>
+</div>
+
+<div class="container section">
+  <div class="profile-layout">
+
+    <!-- Left: Avatar card -->
+    <div class="profile-card">
+      <div class="profile-avatar" id="avatarDisplay">👤</div>
+      <div class="profile-name" id="displayName">—</div>
+      <div class="profile-email" id="displayEmail">—</div>
+      <span class="badge badge-primary" id="displayRole">user</span>
+      <div class="mt-4">
+        <a href="my-orders.html" class="btn btn-secondary btn-block mb-2" style="margin-bottom:.5rem">📦 My Orders</a>
+        <a href="my-bookings.html" class="btn btn-secondary btn-block">📅 My Bookings</a>
+      </div>
+    </div>
+
+    <!-- Right: Edit forms -->
+    <div>
+
+      <!-- Update Profile -->
+      <div class="section-card">
+        <h3 style="margin-bottom:1.5rem">Edit Profile</h3>
+        <div id="profileAlert" style="display:none; padding:.75rem 1rem; border-radius:var(--radius); margin-bottom:1rem; font-size:.9rem;"></div>
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" id="profileName" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone Number</label>
+          <input type="tel" id="profilePhone" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input type="email" class="form-control" id="profileEmail" disabled style="background:var(--bg)" />
+          <small style="color:var(--muted)">Email cannot be changed</small>
+        </div>
+        <button class="btn btn-primary" id="saveProfileBtn">Save Changes</button>
+      </div>
+
+      <!-- Change Password -->
+      <div class="section-card">
+        <h3 style="margin-bottom:1.5rem">Change Password</h3>
+        <div id="passAlert" style="display:none; padding:.75rem 1rem; border-radius:var(--radius); margin-bottom:1rem; font-size:.9rem;"></div>
+        <div class="form-group">
+          <label class="form-label">Current Password</label>
+          <input type="password" id="currentPass" class="form-control" placeholder="Enter current password" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">New Password</label>
+          <input type="password" id="newPass" class="form-control" placeholder="Min 8 characters" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Confirm New Password</label>
+          <input type="password" id="confirmPass" class="form-control" placeholder="Repeat new password" />
+        </div>
+        <button class="btn btn-primary" id="changePassBtn">Change Password</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><p>© 2024 CarHub. All rights reserved.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+  import { requireAuth, getUser, logout } from '../js/auth.js';
+  import { api } from '../js/api.js';
+  import { updateCartCount } from '../js/cart.js';
+  import { showToast } from '../js/ui.js';
+
+  if (!requireAuth()) throw new Error('redirect');
+
+  document.getElementById('navToggle').addEventListener('click', () => document.getElementById('navLinks').classList.toggle('open'));
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+  updateCartCount();
+
+  const user = getUser();
+
+  // Fill profile
+  document.getElementById('displayName').textContent  = user.name;
+  document.getElementById('displayEmail').textContent = user.email;
+  document.getElementById('displayRole').textContent  = user.role;
+  document.getElementById('avatarDisplay').textContent = user.name[0].toUpperCase();
+  document.getElementById('profileName').value  = user.name;
+  document.getElementById('profileEmail').value = user.email;
+
+  // Load fresh profile from API
+  api('/auth/me').then(({ data }) => {
+    document.getElementById('profilePhone').value = data.phone || '';
+  }).catch(() => {});
+
+  // Save profile
+  document.getElementById('saveProfileBtn').addEventListener('click', async () => {
+    const name  = document.getElementById('profileName').value.trim();
+    const phone = document.getElementById('profilePhone').value.trim();
+    const alert = document.getElementById('profileAlert');
+    alert.style.display = 'none';
+
+    if (!name) { alert.textContent = 'Name is required'; alert.style.display = 'block'; alert.style.background = '#fde8e8'; alert.style.color = 'var(--danger)'; return; }
+
+    const btn = document.getElementById('saveProfileBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      await api('/users/profile', { method: 'PUT', body: { name, phone } });
+      // Update localStorage
+      const u = getUser();
+      u.name = name;
+      localStorage.setItem('user', JSON.stringify(u));
+      document.getElementById('displayName').textContent = name;
+      document.getElementById('avatarDisplay').textContent = name[0].toUpperCase();
+      showToast('Profile updated!');
+    } catch(e) {
+      alert.textContent = e.message; alert.style.display = 'block';
+      alert.style.background = '#fde8e8'; alert.style.color = 'var(--danger)';
+    } finally { btn.disabled = false; btn.textContent = 'Save Changes'; }
+  });
+
+  // Change password
+  document.getElementById('changePassBtn').addEventListener('click', async () => {
+    const currentPassword = document.getElementById('currentPass').value;
+    const newPassword     = document.getElementById('newPass').value;
+    const confirmPassword = document.getElementById('confirmPass').value;
+    const alert = document.getElementById('passAlert');
+    alert.style.display = 'none';
+
+    if (!currentPassword || !newPassword) { alert.textContent = 'All fields are required'; alert.style.display = 'block'; alert.style.background = '#fde8e8'; alert.style.color = 'var(--danger)'; return; }
+    if (newPassword.length < 8) { alert.textContent = 'New password must be at least 8 characters'; alert.style.display = 'block'; alert.style.background = '#fde8e8'; alert.style.color = 'var(--danger)'; return; }
+    if (newPassword !== confirmPassword) { alert.textContent = 'Passwords do not match'; alert.style.display = 'block'; alert.style.background = '#fde8e8'; alert.style.color = 'var(--danger)'; return; }
+
+    const btn = document.getElementById('changePassBtn');
+    btn.disabled = true; btn.textContent = 'Changing...';
+    try {
+      await api('/auth/change-password', { method: 'PUT', body: { currentPassword, newPassword } });
+      document.getElementById('currentPass').value = '';
+      document.getElementById('newPass').value = '';
+      document.getElementById('confirmPass').value = '';
+      showToast('Password changed successfully!');
+    } catch(e) {
+      alert.textContent = e.message; alert.style.display = 'block';
+      alert.style.background = '#fde8e8'; alert.style.color = 'var(--danger)';
+    } finally { btn.disabled = false; btn.textContent = 'Change Password'; }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+  <style>
+    .dash-grid { display: grid; grid-template-columns: 240px 1fr; gap: 2rem; align-items: start; }
+    .sidebar { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); overflow: hidden; position: sticky; top: calc(var(--nav-height) + 1rem); }
+    .sidebar-user { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; padding: 1.5rem; text-align: center; }
+    .user-avatar { width: 70px; height: 70px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 1.8rem; margin: 0 auto 1rem; }
+    .sidebar-nav a { display: flex; align-items: center; gap: .75rem; padding: .9rem 1.5rem; color: var(--text); font-size: .95rem; transition: background .2s; border-left: 3px solid transparent; }
+    .sidebar-nav a:hover, .sidebar-nav a.active { background: rgba(233,69,96,.06); color: var(--accent); border-left-color: var(--accent); }
+    .stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { background: white; border-radius: var(--radius-lg); padding: 1.5rem; box-shadow: var(--shadow); text-align: center; }
+    .stat-card .num { font-size: 2rem; font-weight: 700; color: var(--accent); }
+    .stat-card .label { color: var(--muted); font-size: .85rem; }
+    .content-card { background: white; border-radius: var(--radius-lg); box-shadow: var(--shadow); padding: 1.5rem; margin-bottom: 1.5rem; }
+    .recent-order-row { display: flex; justify-content: space-between; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .9rem; }
+    .recent-order-row:last-child { border: none; }
+    @media (max-width: 768px) { .dash-grid { grid-template-columns: 1fr; } .sidebar { position: static; } }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html">Parts</a>
+      <a href="services.html">Services</a>
+      <a href="dashboard.html" class="active">My Account</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <button class="btn btn-primary btn-sm" id="logoutBtn">Logout</button>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="container section">
+  <div class="dash-grid">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+      <div class="sidebar-user">
+        <div class="user-avatar" id="userAvatar">👤</div>
+        <div id="userName" style="font-weight:600; margin-bottom:.25rem"></div>
+        <div id="userEmail" style="font-size:.8rem; opacity:.8"></div>
+        <span class="badge badge-primary mt-2" id="userRole"></span>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="dashboard.html" class="active">📊 Dashboard</a>
+        <a href="parts.html">🔩 Browse Parts</a>
+        <a href="cart.html">🛒 My Cart</a>
+        <a href="my-orders.html">📦 My Orders</a>
+        <a href="services.html">🔧 Services</a>
+        <a href="my-bookings.html">📅 My Bookings</a>
+        <a href="profile.html">👤 Profile</a>
+        <a href="#" id="adminLink" class="hidden" style="color:var(--accent)">⚙️ Admin Panel</a>
+      </nav>
+    </div>
+
+    <!-- MAIN -->
+    <div>
+      <h2 style="margin-bottom:1.5rem">Welcome back, <span id="welcomeName"></span> 👋</h2>
+
+      <!-- Stats -->
+      <div class="stat-cards" id="statCards">
+        <div class="stat-card"><div class="num" id="statOrders">—</div><div class="label">Total Orders</div></div>
+        <div class="stat-card"><div class="num" id="statBookings">—</div><div class="label">Bookings</div></div>
+        <div class="stat-card"><div class="num" id="statCart">—</div><div class="label">Items in Cart</div></div>
+      </div>
+
+      <!-- Recent Orders -->
+      <div class="content-card">
+        <h3 style="margin-bottom:1rem">Recent Orders</h3>
+        <div id="recentOrders"><div class="spinner"></div></div>
+        <div class="mt-3"><a href="my-orders.html" class="btn btn-secondary btn-sm">View All Orders →</a></div>
+      </div>
+
+      <!-- Quick Links -->
+      <div class="content-card">
+        <h3 style="margin-bottom:1rem">Quick Links</h3>
+        <div style="display:flex; gap:1rem; flex-wrap:wrap">
+          <a href="parts.html" class="btn btn-secondary">🔩 Shop Parts</a>
+          <a href="services.html" class="btn btn-secondary">🔧 Book Service</a>
+          <a href="profile.html" class="btn btn-outline">👤 Edit Profile</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><p>© 2024 CarHub. All rights reserved.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+  import { requireAuth, getUser, isAdmin, logout } from '../js/auth.js';
+  import { api } from '../js/api.js';
+  import { getCart, updateCartCount } from '../js/cart.js';
+  import { escapeHTML, formatPrice, formatDate, showEmpty } from '../js/ui.js';
+
+  if (!requireAuth()) throw new Error('redirect');
+
+  document.getElementById('navToggle').addEventListener('click', () => {
+    document.getElementById('navLinks').classList.toggle('open');
+  });
+  document.getElementById('logoutBtn').addEventListener('click', logout);
+
+  const user = getUser();
+  updateCartCount();
+
+  // Fill user info
+  document.getElementById('userName').textContent = user.name;
+  document.getElementById('userEmail').textContent = user.email;
+  document.getElementById('userRole').textContent = user.role;
+  document.getElementById('welcomeName').textContent = user.name.split(' ')[0];
+  document.getElementById('userAvatar').textContent = user.name[0].toUpperCase();
+  document.getElementById('statCart').textContent = getCart().reduce((s,i)=>s+i.quantity,0);
+
+  if (isAdmin()) {
+    document.getElementById('adminLink').classList.remove('hidden');
+    document.getElementById('adminLink').href = 'admin.html';
+  }
+
+  // Stats
+  async function loadStats() {
+    try {
+      const { data } = await api('/dashboard/me');
+      const orders   = data.myOrders.reduce((s,i) => s + i.count, 0);
+      const bookings = data.myBookings.reduce((s,i) => s + i.count, 0);
+      document.getElementById('statOrders').textContent   = orders;
+      document.getElementById('statBookings').textContent = bookings;
+    } catch {}
+  }
+
+  // Recent orders
+  async function loadRecent() {
+    const container = document.getElementById('recentOrders');
+    try {
+      const { data } = await api('/orders/my?limit=3');
+      if (!data || data.length === 0) { showEmpty(container, 'No orders yet.'); return; }
+
+      const statusBadge = { pending:'badge-warning', confirmed:'badge-primary', shipped:'badge-primary', delivered:'badge-success', cancelled:'badge-danger' };
+      container.innerHTML = data.map(o => `
+        <div class="recent-order-row">
+          <span>#${o._id.slice(-8).toUpperCase()}</span>
+          <span>${formatDate(o.createdAt)}</span>
+          <span class="badge ${statusBadge[o.status]||'badge-muted'}">${o.status}</span>
+          <strong>${formatPrice(o.totalAmount)}</strong>
+        </div>
+      `).join('');
+    } catch { container.innerHTML = '<p class="text-muted">Could not load orders.</p>'; }
+  }
+
+  loadStats();
+  loadRecent();
+</script>
+</body>
+</html>

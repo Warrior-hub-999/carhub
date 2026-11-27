@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Car Parts — CarHub</title>
+  <link rel="stylesheet" href="../css/variables.css" />
+  <link rel="stylesheet" href="../css/base.css" />
+  <link rel="stylesheet" href="../css/layout.css" />
+  <link rel="stylesheet" href="../css/components.css" />
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="container">
+    <a href="../index.html" class="nav-brand">🔧 Car<span>Hub</span></a>
+    <div class="nav-links" id="navLinks">
+      <a href="../index.html">Home</a>
+      <a href="parts.html" class="active">Parts</a>
+      <a href="services.html">Services</a>
+      <a href="dashboard.html">My Account</a>
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html"><button class="cart-btn">🛒 <span id="cartCount">0</span></button></a>
+      <span id="authBtn"></span>
+      <button class="nav-toggle" id="navToggle">☰</button>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header">
+  <div class="container">
+    <h1>🔩 Car Parts</h1>
+    <p>Genuine parts for all makes and models</p>
+  </div>
+</div>
+
+<div class="container section">
+
+  <!-- Filters -->
+  <div class="filters-bar">
+    <input type="text" id="searchInput" class="form-control search-box" placeholder="🔍 Search parts..." />
+    <select id="categoryFilter" class="form-control">
+      <option value="">All Categories</option>
+      <option>Engine</option>
+      <option>Brakes</option>
+      <option>Suspension</option>
+      <option>Electrical</option>
+      <option>Body</option>
+      <option>Transmission</option>
+      <option>Exhaust</option>
+      <option>Cooling</option>
+      <option>Tyres &amp; Wheels</option>
+      <option>Other</option>
+    </select>
+    <input type="text" id="carBrandFilter" class="form-control" placeholder="Car brand (Toyota...)" />
+    <select id="sortFilter" class="form-control">
+      <option value="-createdAt">Newest First</option>
+      <option value="price">Price: Low to High</option>
+      <option value="-price">Price: High to Low</option>
+      <option value="name">Name A-Z</option>
+    </select>
+  </div>
+
+  <!-- Parts Grid -->
+  <div class="grid-4" id="partsGrid">
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Pagination -->
+  <div id="paginationContainer"></div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom"><p>© 2024 CarHub. All rights reserved.</p></div>
+  </div>
+</footer>
+
+<script type="module">
+  import { api } from '../js/api.js';
+  import { getUser, isAdmin, logout } from '../js/auth.js';
+  import { updateCartCount, addToCart } from '../js/cart.js';
+  import { showSpinner, showEmpty, showError, renderPagination, escapeHTML, formatPrice, showToast } from '../js/ui.js';
+
+  // Nav toggle
+  document.getElementById('navToggle').addEventListener('click', () => {
+    document.getElementById('navLinks').classList.toggle('open');
+  });
+
+  // Auth button
+  const user = getUser();
+  const authBtn = document.getElementById('authBtn');
+  if (user) {
+    authBtn.innerHTML = `<button class="btn btn-primary btn-sm" id="logoutBtn">${user.name.split(' ')[0]} | Logout</button>`;
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+  } else {
+    authBtn.innerHTML = `<a href="login.html" class="btn btn-primary btn-sm">Login</a>`;
+  }
+
+  updateCartCount();
+
+  // Read URL params for pre-selected category
+  const params = new URLSearchParams(location.search);
+  if (params.get('category')) {
+    document.getElementById('categoryFilter').value = params.get('category');
+  }
+
+  let state = { page: 1, search: '', category: params.get('category') || '', carBrand: '', sort: '-createdAt' };
+
+  const grid      = document.getElementById('partsGrid');
+  const pagCont   = document.getElementById('paginationContainer');
+
+  async function loadParts() {
+    showSpinner(grid);
+    const q = new URLSearchParams({
+      page: state.page, limit: 8,
+      ...(state.search   && { search: state.search }),
+      ...(state.category && { category: state.category }),
+      ...(state.carBrand && { carBrand: state.carBrand }),
+      sort: state.sort,
+    });
+    try {
+      const { data, pagination } = await api(`/parts?${q}`);
+      if (!data || data.length === 0) { showEmpty(grid, 'No parts found.'); pagCont.innerHTML=''; return; }
+
+      grid.innerHTML = data.map(p => `
+        <div class="card">
+          <img class="card-img" src="${p.image ? 'http://localhost:5000' + p.image : 'https://placehold.co/400x200?text=No+Image'}" alt="${escapeHTML(p.name)}" loading="lazy" />
+          <div class="card-body">
+            <span class="badge badge-primary">${escapeHTML(p.category)}</span>
+            <h3 class="card-title mt-2">${escapeHTML(p.name)}</h3>
+            <div class="card-price">${formatPrice(p.price)}</div>
+            <p class="card-muted">
+              ${p.carBrand ? escapeHTML(p.carBrand) : ''} ${p.carModel ? '· ' + escapeHTML(p.carModel) : ''}
+              <br/>Stock: ${p.stock > 0 ? '<span style="color:var(--success)">In Stock ('+p.stock+')</span>' : '<span style="color:var(--danger)">Out of Stock</span>'}
+            </p>
+          </div>
+          <div class="card-footer">
+            <a href="part-detail.html?id=${p._id}" class="btn btn-secondary btn-sm" style="flex:1">Details</a>
+            <button class="btn btn-primary btn-sm add-cart-btn" data-id="${p._id}" style="flex:1" ${p.stock === 0 ? 'disabled' : ''}>Add 🛒</button>
+          </div>
+        </div>
+      `).join('');
+
+      // Add to cart buttons
+      grid.querySelectorAll('.add-cart-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const part = data.find(p => p._id === btn.dataset.id);
+          addToCart(part);
+          showToast(`${part.name} added to cart!`);
+          updateCartCount();
+        });
+      });
+
+      renderPagination(pagCont, pagination, (p) => { state.page = p; loadParts(); });
+    } catch (e) {
+      showError(grid, e.message);
+    }
+  }
+
+  // Debounce helper
+  function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+  document.getElementById('searchInput').addEventListener('input', debounce(e => {
+    state.search = e.target.value; state.page = 1; loadParts();
+  }, 400));
+
+  document.getElementById('categoryFilter').addEventListener('change', e => {
+    state.category = e.target.value; state.page = 1; loadParts();
+  });
+
+  document.getElementById('carBrandFilter').addEventListener('input', debounce(e => {
+    state.carBrand = e.target.value; state.page = 1; loadParts();
+  }, 400));
+
+  document.getElementById('sortFilter').addEventListener('change', e => {
+    state.sort = e.target.value; state.page = 1; loadParts();
+  });
+
+  loadParts();
+</script>
+</body>
+</html>
